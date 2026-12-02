@@ -28,4 +28,21 @@ void main() {
     expect(find.text('Error'), findsOneWidget);
     expect(find.text('No se puede dividir entre 0'), findsOneWidget);
   });
+
+  testWidgets('muestra las operaciones completadas en el historial', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const CalculatorApp());
+
+    await tester.tap(find.text('7'));
+    await tester.tap(find.text('+'));
+    await tester.tap(find.text('3'));
+    await tester.tap(find.text('='));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('calculator-history-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Historial'), findsOneWidget);
+    expect(find.text('7 + 3 = 10'), findsOneWidget);
+  });
 }

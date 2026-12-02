@@ -35,6 +35,7 @@ class _CalculatorPageState extends State<CalculatorPage> {
   double? _storedValue;
   String? _operator;
   bool _startNewNumber = false;
+  final List<String> _history = [];
 
   void _input(String value) {
     setState(() {
@@ -124,11 +125,61 @@ class _CalculatorPageState extends State<CalculatorPage> {
     final secondValue = double.tryParse(_display);
     if (secondValue == null) return;
 
-    _expression = '${_format(firstValue)} $_operator ${_format(secondValue)} =';
+    final calculation =
+        '${_format(firstValue)} $_operator ${_format(secondValue)} =';
+    _expression = calculation;
     _evaluate();
+    if (_display != 'Error') {
+      _history.insert(0, '$calculation $_display');
+    }
     _storedValue = null;
     _operator = null;
     _startNewNumber = true;
+  }
+
+  void _showHistory() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF1A1E28),
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Historial',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 12),
+              if (_history.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Text('Aún no hay operaciones'),
+                )
+              else
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 320),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: _history.length,
+                    separatorBuilder: (_, __) =>
+                        const Divider(color: Color(0xFF353B49)),
+                    itemBuilder: (context, index) => Text(
+                      _history[index],
+                      style: const TextStyle(
+                        color: Color(0xFFB7BECE),
+                        fontSize: 18,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _evaluate() {
@@ -219,6 +270,13 @@ class _CalculatorPageState extends State<CalculatorPage> {
                     ),
                   ),
                   const Spacer(),
+                  IconButton(
+                    key: const ValueKey('calculator-history-button'),
+                    tooltip: 'Historial',
+                    onPressed: _showHistory,
+                    icon: const Icon(Icons.history_rounded),
+                    color: const Color(0xFFADB3C2),
+                  ),
                   IconButton(
                     tooltip: 'Borrar todo',
                     onPressed: () => _input('AC'),
