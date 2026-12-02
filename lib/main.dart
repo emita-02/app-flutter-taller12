@@ -1,121 +1,378 @@
 import 'package:flutter/material.dart';
 
 void main() {
-  runApp(const MyApp());
+  runApp(const CalculatorApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class CalculatorApp extends StatelessWidget {
+  const CalculatorApp({super.key});
 
-  // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter Demo',
+      title: 'Calculadora',
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: const Color(0xFF10131A),
+        useMaterial3: true,
       ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+      home: const CalculatorPage(),
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
+class CalculatorPage extends StatefulWidget {
+  const CalculatorPage({super.key});
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<CalculatorPage> createState() => _CalculatorPageState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+class _CalculatorPageState extends State<CalculatorPage> {
+  String _display = '0';
+  String _expression = '';
+  double? _storedValue;
+  String? _operator;
+  bool _startNewNumber = false;
 
-  void _incrementCounter() {
+  void _input(String value) {
     setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
+      if (_display == 'Error') {
+        _clear();
+      }
+
+      switch (value) {
+        case 'AC':
+          _clear();
+          break;
+        case 'DEL':
+          _deleteLast();
+          break;
+        case '+/-':
+          _toggleSign();
+          break;
+        case '%':
+          _applyPercent();
+          break;
+        case '+':
+        case '−':
+        case '×':
+        case '÷':
+          _chooseOperator(value);
+          break;
+        case '=':
+          _calculate();
+          break;
+        case '.':
+          _addDecimal();
+          break;
+        default:
+          _addDigit(value);
+      }
     });
+  }
+
+  void _clear() {
+    _display = '0';
+    _expression = '';
+    _storedValue = null;
+    _operator = null;
+    _startNewNumber = false;
+  }
+
+  void _deleteLast() {
+    if (_startNewNumber || _display.length == 1) {
+      _display = '0';
+    } else {
+      _display = _display.substring(0, _display.length - 1);
+      if (_display == '-') _display = '0';
+    }
+    _startNewNumber = false;
+  }
+
+  void _toggleSign() {
+    if (_display == '0') return;
+    _display = _display.startsWith('-') ? _display.substring(1) : '-$_display';
+  }
+
+  void _applyPercent() {
+    final value = double.tryParse(_display);
+    if (value != null) _display = _format(value / 100);
+    _startNewNumber = true;
+  }
+
+  void _chooseOperator(String operator) {
+    final value = double.tryParse(_display);
+    if (value == null) return;
+
+    if (_storedValue != null && _operator != null && !_startNewNumber) {
+      _evaluate();
+    } else {
+      _storedValue = value;
+    }
+
+    _operator = operator;
+    _expression = '${_format(_storedValue!)} $operator';
+    _startNewNumber = true;
+  }
+
+  void _calculate() {
+    if (_storedValue == null || _operator == null) return;
+
+    final firstValue = _storedValue!;
+    final secondValue = double.tryParse(_display);
+    if (secondValue == null) return;
+
+    _expression = '${_format(firstValue)} $_operator ${_format(secondValue)} =';
+    _evaluate();
+    _storedValue = null;
+    _operator = null;
+    _startNewNumber = true;
+  }
+
+  void _evaluate() {
+    final firstValue = _storedValue!;
+    final secondValue = double.tryParse(_display);
+    if (secondValue == null) return;
+
+    double? result;
+    switch (_operator) {
+      case '+':
+        result = firstValue + secondValue;
+        break;
+      case '−':
+        result = firstValue - secondValue;
+        break;
+      case '×':
+        result = firstValue * secondValue;
+        break;
+      case '÷':
+        if (secondValue == 0) {
+          _display = 'Error';
+          _expression = 'No se puede dividir entre 0';
+          _storedValue = null;
+          _operator = null;
+          _startNewNumber = true;
+          return;
+        }
+        result = firstValue / secondValue;
+        break;
+    }
+
+    if (result != null) {
+      _display = _format(result);
+      _storedValue = result;
+    }
+  }
+
+  void _addDecimal() {
+    if (_startNewNumber) {
+      _display = '0.';
+      _startNewNumber = false;
+    } else if (!_display.contains('.')) {
+      _display = '$_display.';
+    }
+  }
+
+  void _addDigit(String digit) {
+    if (_startNewNumber || _display == '0') {
+      _display = digit;
+      _startNewNumber = false;
+    } else {
+      _display += digit;
+    }
+  }
+
+  String _format(double value) {
+    if (!value.isFinite) return 'Error';
+    var formatted = value.toStringAsFixed(8);
+    if (formatted.contains('.')) {
+      formatted = formatted
+          .replaceFirst(RegExp(r'0+$'), '')
+          .replaceFirst(RegExp(r'\.$'), '');
+    }
+    return formatted == '-0' ? '0' : formatted;
   }
 
   @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
     return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
-      ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
-          children: [
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-          ],
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 20, 24, 18),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.calculate_outlined,
+                    color: Color(0xFF9B8CFF),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    'CALCULADORA',
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: const Color(0xFFADB3C2),
+                      letterSpacing: 2,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    tooltip: 'Borrar todo',
+                    onPressed: () => _input('AC'),
+                    icon: const Icon(Icons.restart_alt_rounded),
+                    color: const Color(0xFFADB3C2),
+                  ),
+                ],
+              ),
+              Expanded(
+                flex: 3,
+                child: Align(
+                  alignment: Alignment.bottomRight,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 28, top: 24),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        SizedBox(
+                          height: 28,
+                          child: FittedBox(
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              _expression,
+                              style: const TextStyle(
+                                color: Color(0xFF8A91A2),
+                                fontSize: 18,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FittedBox(
+                            alignment: Alignment.centerRight,
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              _display,
+                              key: const ValueKey('calculator-display'),
+                              style: const TextStyle(
+                                color: Color(0xFFF4F5FA),
+                                fontSize: 68,
+                                fontWeight: FontWeight.w300,
+                                letterSpacing: -2,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                flex: 5,
+                child: Column(
+                  children: [
+                    _buildRow(['AC', '+/-', '%', '÷']),
+                    _buildRow(['7', '8', '9', '×']),
+                    _buildRow(['4', '5', '6', '−']),
+                    _buildRow(['1', '2', '3', '+']),
+                    _buildBottomRow(),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
+    );
+  }
+
+  Widget _buildRow(List<String> labels) {
+    return Expanded(
+      child: Row(
+        children: [
+          for (var index = 0; index < labels.length; index++) ...[
+            if (index > 0) const SizedBox(width: 12),
+            Expanded(child: _button(labels[index])),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBottomRow() {
+    return Expanded(
+      child: Row(
+        children: [
+          Expanded(flex: 2, child: _button('0')),
+          const SizedBox(width: 12),
+          Expanded(child: _button('.')),
+          const SizedBox(width: 12),
+          Expanded(child: _button('=')),
+        ],
+      ),
+    );
+  }
+
+  Widget _button(String label) {
+    final isOperator = const ['÷', '×', '−', '+', '='].contains(label);
+    final isUtility = const ['AC', '+/-', '%'].contains(label);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: CalculatorButton(
+        key: ValueKey('calculator-button-$label'),
+        label: label,
+        onPressed: () => _input(label),
+        backgroundColor: isOperator
+            ? const Color(0xFF7765E8)
+            : isUtility
+            ? const Color(0xFF252A36)
+            : const Color(0xFF1A1E28),
+        foregroundColor: isUtility
+            ? const Color(0xFFB7BECE)
+            : const Color(0xFFF4F5FA),
+      ),
+    );
+  }
+}
+
+class CalculatorButton extends StatelessWidget {
+  const CalculatorButton({
+    required this.label,
+    required this.onPressed,
+    required this.backgroundColor,
+    required this.foregroundColor,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+  final Color backgroundColor;
+  final Color foregroundColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox.expand(
+      child: FilledButton(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: backgroundColor,
+          foregroundColor: foregroundColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          padding: EdgeInsets.zero,
+        ),
+        child: Text(
+          label,
+          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w500),
+        ),
       ),
     );
   }
